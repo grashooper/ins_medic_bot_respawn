@@ -735,7 +735,7 @@ stock Entity_AddFlags(entity, flags)
 {
 	new setFlags = Entity_GetFlags(entity);
 	setFlags |= flags;
-	Entity_SetFlags(entity, flags);
+	Entity_SetFlags(entity, setFlags);
 }
 
 /**

@@ -24,8 +24,6 @@
 #include <smlib>
 #undef REQUIRE_EXTENSIONS
 #include <cstrike>
-#include <tf2>
-#include <tf2_stocks>
 #define REQUIRE_EXTENSIONS
 
 //#include <navmesh>
@@ -96,13 +94,10 @@ new
 	g_ammoResupplyAmt[MAX_ENTITIES+1],
 	g_trackKillDeaths[MAXPLAYERS+1],
 	g_iRespawnCount[4],
-	g_huntReinforceCacheAdd = 120,
-	bool:g_huntCacheDestroyed = false,
 	bool:g_playersReady = false,
 	bool:g_easterEggRound = false,
 	bool:g_easterEggFlag = false,
 	g_removeBotGrenadeChance = 50,
-	Float:g_fPlayerPosition[MAXPLAYERS+1][3],
 	Float:g_fDeadPosition[MAXPLAYERS+1][3],
 	Float:g_fRagdollPosition[MAXPLAYERS+1][3],
 	Float:g_vecOrigin[MAXPLAYERS+1][3],
@@ -122,17 +117,10 @@ new
 // These steam ids remove from having a donor tag on request
 	//[1] = 1 STRING, [64] = 40 character limit per string
 
-new Handle:g_donorTagRemove_Array;
 new Handle:g_playerArrayList;
 
 // Navmesh Init
 new
-	Handle:g_hHidingSpots = INVALID_HANDLE,
-	g_iHidingSpotCount,
-	m_iNumControlPoints,
-	g_iCPHidingSpots[MAX_OBJECTIVES][MAX_HIDING_SPOTS],
-	g_iCPHidingSpotCount[MAX_OBJECTIVES],
-	g_iCPLastHidingSpot[MAX_OBJECTIVES],
 	Float:m_vCPPositions[MAX_OBJECTIVES][3];
 
 // Status
@@ -258,13 +246,10 @@ new
 	Handle:sm_respawn_enable_donor_tag = INVALID_HANDLE,
 	
 	// Related to 'RoundEnd_Protector' plugin
-	Handle:sm_remaininglife = INVALID_HANDLE,
 
 	// Medic specific
 	Handle:sm_revive_seconds = INVALID_HANDLE,
-	Handle:sm_revive_bonus = INVALID_HANDLE,
 	Handle:sm_revive_distance_metric = INVALID_HANDLE,
-	Handle:sm_heal_bonus = INVALID_HANDLE,
 	Handle:sm_heal_cap_for_bonus = INVALID_HANDLE,
 	Handle:sm_revive_cap_for_bonus = INVALID_HANDLE,
 	Handle:sm_reward_medics_enabled = INVALID_HANDLE,
@@ -291,7 +276,6 @@ new
 
 	// NAV MESH SPECIFIC CVARS
 	Handle:cvarSpawnMode = INVALID_HANDLE, //1 = Spawn in ins_spawnpoints, 2 = any spawnpoints that meets criteria, 0 = only at normal spawnpoints at next objective
-	Handle:cvarMinCounterattackDistance = INVALID_HANDLE, //Min distance from counterattack objective to spawn
 	Handle:cvarMinPlayerDistance = INVALID_HANDLE, //Min/max distance from players to spawn
 	Handle:cvarBackSpawnIncrease = INVALID_HANDLE, //Adds to the minplayerdistance cvar when spawning behind player.
 	Handle:cvarSpawnAttackDelay = INVALID_HANDLE, //Attack delay for spawning bots
@@ -311,8 +295,6 @@ new
 	g_jammerRequired,
 	g_elite_counter_attacks,
 	g_elitePeriod,
-	g_elitePeriod_min,
-	g_elitePeriod_max,
 	g_iCvar_revive_enable,
 	Float:g_respawn_counter_chance,
 	g_counterAttack_min_dur_sec,
@@ -326,10 +308,9 @@ new
 	g_iCvar_counterattack_type,
 	g_iCvar_counterattack_vanilla,
 	g_iCvar_final_counterattack_type,
-	g_iCvar_SpawnMode,
 	
 	//Dynamic Respawn cvars 
-	g_DynamicRespawn_Distance_mult,
+	Float:g_DynamicRespawn_Distance_mult,
 	g_dynamicSpawnCounter_Perc,
 	g_dynamicSpawn_Perc,
 
@@ -342,8 +323,6 @@ new
 	g_iCvar_fatal_explosive_dmg,
 	g_iCvar_fatal_chest_stomach,
 	//Dynamic Loadouts
-	g_iCvar_bombers_only,
-	g_iCvar_multi_loadout_enabled,
 
 	g_checkStaticAmt,
 	g_checkStaticAmtCntr,
@@ -354,7 +333,6 @@ new
 	g_iRemaining_lives_team_ins,
 	g_iRespawn_lives_team_sec,
 	g_iRespawn_lives_team_ins,
-	g_iReviveSeconds,
 	g_iRespawnSeconds,
 	g_iHeal_amount_paddles,
 	g_iHeal_amount_medPack,
@@ -382,11 +360,8 @@ new
 	Float:g_flBackSpawnIncrease,
 	Float:g_flMaxPlayerDistance,
 	Float:g_flCanSeeVectorMultiplier, 
-	Float:g_flMinObjectiveDistance,
 	Float:g_flMaxObjectiveDistance,
-	Float:g_flMaxObjectiveDistanceNav,
 	Float:g_flSpawnAttackDelay,
-	Float:g_flMinCounterattackDistance,
 
 	//Elite bots Counters
 	g_ins_bot_count_checkpoint_max_org,
@@ -402,11 +377,8 @@ new
 	g_bot_attack_aimpenalty_amt_far_mult,
 	Float:g_bot_attackdelay_frac_difficulty_impossible_mult,
 	g_coop_delay_penalty_base,
-	g_isEliteCounter,
+	g_isEliteCounter;
 
-	// Insurgency implements
-	g_iObjResEntity, String:g_iObjResEntityNetClass[32],
-	g_iLogicEntity, String:g_iLogicEntityNetClass[32];
 
 enum SpawnModes
 {
@@ -459,27 +431,19 @@ database.cfg
 
 // SOME DEFINES
 #define MAX_LINE_WIDTH 60
-#define PLUGIN_VERSION "1.4"
 
 // STATS TIME (SET DAYS AFTER STATS ARE DELETE OF NONACTIVE PLAYERS)
 #define PLAYER_STATSOLD 30
 
 // STATS DEFINATION FOR PLAYERS
-new g_iStatScore[MAXPLAYERS+1];
 new g_iStatKills[MAXPLAYERS+1];
 new g_iStatDeaths[MAXPLAYERS+1];
 new g_iStatHeadShots[MAXPLAYERS+1];
 new g_iStatSuicides[MAXPLAYERS+1];
 new g_iStatRevives[MAXPLAYERS+1];
 new g_iStatHeals[MAXPLAYERS+1];
-new g_iUserInit[MAXPLAYERS+1];
-new g_iUserFlood[MAXPLAYERS+1];
-new g_iUserPtime[MAXPLAYERS+1];
-new String:g_sSteamIdSave[MAXPLAYERS+1][255];
-new g_iRank[MAXPLAYERS+1];
 
 // HANDLE OF DATABASE
-new Handle:g_hDB;
 //
 /////////////////////////////////////
 
@@ -513,7 +477,7 @@ public OnPluginStart()
 	sm_revive_enabled = CreateConVar("sm_revive_enabled", "1", "Reviving enabled from medics?  This creates revivable ragdoll after death; 0 - disabled, 1 - enabled");
 	// Nav Mesh Botspawn specific START
 	cvarSpawnMode = CreateConVar("sm_botspawns_spawn_mode", "1", "Only normal spawnpoints at the objective, the old way (0), spawn in hiding spots following rules (1)", FCVAR_NOTIFY);
-	cvarMinCounterattackDistance = CreateConVar("sm_botspawns_min_counterattack_distance", "3600.0", "Min distance from counterattack objective to spawn", FCVAR_NOTIFY);
+	CreateConVar("sm_botspawns_min_counterattack_distance", "3600.0", "Min distance from counterattack objective to spawn", FCVAR_NOTIFY);
 	cvarMinPlayerDistance = CreateConVar("sm_botspawns_min_player_distance", "240.0", "Min distance from players to spawn", FCVAR_NOTIFY);
 	cvarMaxPlayerDistance = CreateConVar("sm_botspawns_max_player_distance", "16000.0", "Max distance from players to spawn", FCVAR_NOTIFY);
 	cvarCanSeeVectorMultiplier = CreateConVar("sm_botpawns_can_see_vect_mult", "1.5", "Divide this with sm_botspawns_max_player_distance to get CanSeeVector allowed distance for bot spawning in LOS", FCVAR_NOTIFY);
@@ -659,13 +623,13 @@ public OnPluginStart()
 	sm_respawn_enable_donor_tag = CreateConVar("sm_respawn_enable_donor_tag", "1", "If player has an access to reserved slot, add [DONOR] tag.");
 	
 	// Related to 'RoundEnd_Protector' plugin
-	sm_remaininglife = CreateConVar("sm_remaininglife", "-1", "Returns total remaining life.");
+	CreateConVar("sm_remaininglife", "-1", "Returns total remaining life.");
 	
 	// Medic Revive
 	sm_revive_seconds = CreateConVar("sm_revive_seconds", "5", "Time in seconds medic needs to stand over body to revive");
-	sm_revive_bonus = CreateConVar("sm_revive_bonus", "1", "Bonus revive score(kill count) for medic");
+	CreateConVar("sm_revive_bonus", "1", "Bonus revive score(kill count) for medic");
 	sm_revive_distance_metric = CreateConVar("sm_revive_distance_metric", "1", "Distance metric (0: meters / 1: feet)");
-	sm_heal_bonus = CreateConVar("sm_heal_bonus", "1", "Bonus heal score(kill count) for medic");
+	CreateConVar("sm_heal_bonus", "1", "Bonus heal score(kill count) for medic");
 	sm_heal_cap_for_bonus = CreateConVar("sm_heal_cap_for_bonus", "5000", "Amount of health given to other players to gain a life");
 	sm_revive_cap_for_bonus = CreateConVar("sm_revive_cap_for_bonus", "50", "Amount of revives before medic gains a life");
 	sm_reward_medics_enabled = CreateConVar("sm_reward_medics_enabled", "1", "Enabled rewarding medics with lives? 0 = no, 1 = yes");
@@ -695,7 +659,7 @@ public OnPluginStart()
 	sm_elite_counter_attacks = CreateConVar("sm_elite_counter_attacks", "1", "Enable increased bot skills, numbers on counters?");
 
 
-	CreateConVar("Lua_Ins_Healthkit", PLUGIN_VERSION, PLUGIN_DESCRIPTION, FCVAR_NOTIFY | FCVAR_PLUGIN | FCVAR_DONTRECORD);
+	CreateConVar("Lua_Ins_Healthkit", PLUGIN_VERSION, PLUGIN_DESCRIPTION, FCVAR_NOTIFY | FCVAR_DONTRECORD);
 	
 
 	if ((m_hMyWeapons = FindSendPropInfo("CBasePlayer", "m_hMyWeapons")) == -1) {
@@ -826,8 +790,6 @@ public OnPluginStart()
 	
 	
 	// Init variables
-	g_iLogicEntity = -1;
-	g_iObjResEntity = -1;
 	
 	//Uncomment this code and SQL code below to utilize rank system (youll need to setup yourself.)
 	/////////////////////////
@@ -921,7 +883,6 @@ void UpdateRespawnCvars()
 	g_iCvar_respawn_enable = GetConVarInt(sm_respawn_enabled);
 	g_iCvar_revive_enable = GetConVarInt(sm_revive_enabled);
 	// Bot spawn mode
-	g_iCvar_SpawnMode = GetConVarInt(cvarSpawnMode);
 	
 	// Tracking ammo
 	g_iCvar_enable_track_ammo = GetConVarInt(sm_respawn_enable_track_ammo);
@@ -939,7 +900,6 @@ void UpdateRespawnCvars()
 	g_dynamicSpawn_Perc = GetConVarInt(sm_respawn_dynamic_spawn_percent);
 	
 	//Revive counts
-	g_iReviveSeconds = GetConVarInt(sm_revive_seconds);
 	
 	// Heal Amount
 	g_iHeal_amount_medPack = GetConVarInt(sm_heal_amount_medpack);
@@ -973,8 +933,6 @@ void UpdateRespawnCvars()
 	g_iCvar_fatal_chest_stomach = GetConVarInt(sm_respawn_fatal_chest_stomach);
 	
 	//Dynamic Loadouts
-	g_iCvar_bombers_only = GetConVarInt(sm_bombers_only);
-	g_iCvar_multi_loadout_enabled = GetConVarInt(sm_multi_loadout_enabled);
 	
 
 	// Nearest body distance metric
@@ -1020,9 +978,9 @@ void UpdateRespawnCvars()
 	{
 		g_iRespawnCount[2] = g_iRespawnCount[2] + 10;
 		g_iRespawnSeconds = (g_iRespawnSeconds / 2);
-		new cvar_mp_maxrounds = FindConVar("mp_maxrounds");
+		new ConVar:cvar_mp_maxrounds = FindConVar("mp_maxrounds");
 		SetConVarInt(cvar_mp_maxrounds, 2, true, true);
-		new cvar_sm_botspawns_min_player_distance = FindConVar("sm_botspawns_min_player_distance");
+		new ConVar:cvar_sm_botspawns_min_player_distance = FindConVar("sm_botspawns_min_player_distance");
 		SetConVarFloat(cvar_sm_botspawns_min_player_distance, 2000.0, true, true);
 		PrintToChatAll("************EASTER EGG ROUND************");
 		PrintToChatAll("******NO WHINING, BE NICE, HAVE FUN*****");
@@ -1071,7 +1029,6 @@ void UpdateRespawnCvars()
 	// Counter attack
 	
 
-	g_flMinCounterattackDistance = GetConVarFloat(cvarMinCounterattackDistance);
 	g_flCanSeeVectorMultiplier = GetConVarFloat(cvarCanSeeVectorMultiplier);
 	g_iCvar_counterattack_type = GetConVarInt(sm_respawn_counterattack_type);
 	g_iCvar_counterattack_vanilla = GetConVarInt(sm_respawn_counterattack_vanilla);
@@ -1080,9 +1037,7 @@ void UpdateRespawnCvars()
 	g_flBackSpawnIncrease = GetConVarFloat(cvarBackSpawnIncrease);
 	g_flMaxPlayerDistance = GetConVarFloat(cvarMaxPlayerDistance);
 
-	g_flMinObjectiveDistance = GetConVarFloat(cvarMinObjectiveDistance);
 	g_flMaxObjectiveDistance = GetConVarFloat(cvarMaxObjectiveDistance);
-	g_flMaxObjectiveDistanceNav = GetConVarFloat(cvarMaxObjectiveDistanceNav);
 	g_flSpawnAttackDelay = GetConVarFloat(cvarSpawnAttackDelay);
 
 	if (g_easterEggRound == true)
@@ -1092,14 +1047,12 @@ void UpdateRespawnCvars()
 	}
 	//Disable on conquer
 	if (g_isConquer || g_isOutpost)
-		g_iCvar_SpawnMode = 0;
 
 	//Hunt specific
 	if (g_isHunt == 1)
 	{
 		
 		new secTeamCount = GetTeamSecCount();
-		g_iCvar_SpawnMode = 0;
 		//Increase reinforcements
 		g_iRespawn_lives_team_ins = ((g_iRespawn_lives_team_ins * secTeamCount) / 4);
 	}
@@ -1122,12 +1075,10 @@ public OnMapStart()
 	ClearArray(g_playerArrayList);
 
 	//Dynamic Loadouts
-	g_iCvar_bombers_only = GetConVarInt(sm_bombers_only);
-	g_iCvar_multi_loadout_enabled = GetConVarInt(sm_multi_loadout_enabled);
 
 	//Load Dynamic Loadouts?
 	//if (g_iCvar_multi_loadout_enabled == 1)
-		Dynamic_Loadouts();
+	Dynamic_Loadouts();
 
 	//Wait until players ready to enable spawn checking
 	g_playersReady = false;
@@ -1295,8 +1246,6 @@ public Action:Timer_MapStart(Handle:Timer)
 	g_isCheckpoint = 0;
 	g_isOutpost = 0;
 	// Reset hiding spot
-	new iEmptyArray[MAX_OBJECTIVES];
-	g_iCPHidingSpotCount = iEmptyArray;
 	
 	// Check gamemode
 	decl String:sGameMode[32];
@@ -1304,21 +1253,18 @@ public Action:Timer_MapStart(Handle:Timer)
 	if (StrEqual(sGameMode,"hunt")) // if Hunt?
 	{
 		g_isHunt = 1;
-		g_iCvar_SpawnMode = 0;
 	   	//SetConVarFloat(sm_respawn_fatal_chance, 0.1, true, false);
 	   	//SetConVarFloat(sm_respawn_fatal_head_chance, 0.2, true, false);
 	}
 	if (StrEqual(sGameMode,"conquer")) // if conquer?
 	{
 		g_isConquer = 1;
-		g_iCvar_SpawnMode = 0;
 	   	//SetConVarFloat(sm_respawn_fatal_chance, 0.4, true, false);
 	   	//SetConVarFloat(sm_respawn_fatal_head_chance, 0.4, true, false);
 	}
 	if (StrEqual(sGameMode,"outpost")) // if conquer?
 	{
 		g_isOutpost = 1;
-		g_iCvar_SpawnMode = 0;
 	   	//SetConVarFloat(sm_respawn_fatal_chance, 0.4, true, false);
 	   	//SetConVarFloat(sm_respawn_fatal_head_chance, 0.4, true, false);
 	}
@@ -1508,8 +1454,6 @@ public Action:Timer_EliteBots(Handle:Timer)
 	//new counterAlwaysCvar = GetConVarInt(FindConVar("mp_checkpoint_counterattack_always"));
 	if (Ins_InCounterAttack())
 	{
-		new validAntenna = -1;
-		validAntenna = FindValid_Antenna();
 		
 		if ((acp+1) == ncp)
 		{
@@ -1762,7 +1706,6 @@ public Action:Timer_EnemyReinforce(Handle:Timer)
 			if (g_iRemaining_lives_team_ins > 0)
 			{
 
-				decl String:textToPrint[64];
 				//Only add more reinforcements if under certain amount so its not endless.
 				if (g_iRemaining_lives_team_ins < (g_iRespawn_lives_team_ins / iReinforce_multiplier) + iReinforce_multiplier_base)
 				{
@@ -1854,7 +1797,6 @@ public Action:Timer_EnemyReinforce(Handle:Timer)
 				// Get random duration
 				//new fRandomInt = GetRandomInt(1, 4);
 				
-				decl String:textToPrint[64];
 				Format(textToPrint, sizeof(textToPrint), "[INTEL]Enemy Reinforcements Have Arrived!");
 				if (validAntenna != -1 || g_jammerRequired == 0)
 					PrintHintTextToAll(textToPrint);
@@ -1913,7 +1855,7 @@ public Action:Timer_CheckEnemyStatic(Handle:Timer)
 							capDistance = GetVectorDistance(enemyPos,m_vCPPositions[m_nActivePushPointIndex]);
 						}
 						else 
-							capDistance = 801;
+							capDistance = 801.0;
 						// If enemy position is static, kill him
 						if (tDistance <= 4 && (capDistance > 800 || g_botStaticGlobal[enemyBot] > 120)) 
 						{
@@ -1963,7 +1905,7 @@ public Action:Timer_CheckEnemyStatic(Handle:Timer)
 							capDistance = GetVectorDistance(enemyPos,m_vCPPositions[m_nActivePushPointIndex]);
 						}
 						else 
-							capDistance = 801;
+							capDistance = 801.0;
 						// If enemy position is static, kill him
 						if (tDistance <= 4 && (capDistance > 800))// || g_botStaticGlobal[enemyBot] > 120)) 
 						{
@@ -2022,7 +1964,7 @@ public Action:Timer_CheckEnemyAway(Handle:Timer)
 							capDistance = GetVectorDistance(enemyPos,m_vCPPositions[m_nActivePushPointIndex]);
 						}
 						else 
-							capDistance = 801;
+							capDistance = 801.0;
 						// If enemy position is static, kill him
 						if (tDistance <= 150 && capDistance > 2500) 
 						{
@@ -2127,12 +2069,9 @@ void SetPlayerAmmo(client)
 	if (IsClientInGame(client) && IsClientConnected(client) && !IsFakeClient(client))
 	{
 		//PrintToServer("SETWEAPON ########");
-		new primaryWeapon = GetPlayerWeaponSlot(client, 0);
-		new secondaryWeapon = GetPlayerWeaponSlot(client, 1);
 		new playerGrenades = GetPlayerWeaponSlot(client, 3);
 		//Lets get weapon classname, we need this to create weapon entity if primary does not fit secondary
 		//Make sure IsValidEntity is not only for entities
-		decl String:weaponClassname[32];
 		// if (secondaryWeapon != playerSecondary[client] && playerSecondary[client] != -1 && IsValidEntity(playerSecondary[client]))
 		// {
 		// 	GetEdictClassname(playerSecondary[client], weaponClassname, sizeof(weaponClassname));
@@ -2264,15 +2203,15 @@ stock GetInsSpawnGround(spawnPoint, Float:vecSpawn[3])
     if (TR_DidHit())
     {
         TR_GetEndPosition(fGround);
-        return fGround;
+        vecSpawn = fGround;
     }
-    return vecSpawn;
+    return;
 }
-stock GetClientGround(client)
+stock Float:GetClientGround(client)
 {
     
     new Float:fOrigin[3], Float:fGround[3];
-	GetClientAbsOrigin(client,fOrigin);
+    GetClientAbsOrigin(client,fOrigin);
 
     fOrigin[2] += 15.0;
     
@@ -2286,13 +2225,13 @@ stock GetClientGround(client)
     return 0.0;
 }
  
-CheckSpawnPoint(Float:vecSpawn[3],client,Float:tObjectiveDistance,Int:m_nActivePushPointIndex) {
+CheckSpawnPoint(Float:vecSpawn[3],client,Float:tObjectiveDistance,m_nActivePushPointIndex) {
 //Ins_InCounterAttack
 	new m_iTeam = GetClientTeam(client);
 	new Float:distance,Float:furthest,Float:closest=-1.0;
 	new Float:vecOrigin[3];
 	GetClientAbsOrigin(client,vecOrigin);
-	new Float:tMinPlayerDistMult = 0;
+	new Float:tMinPlayerDistMult = 0.0;
 
 	new acp = (Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex") - 1);
 	new acp2 = m_nActivePushPointIndex;
@@ -2430,7 +2369,6 @@ CheckSpawnPointPlayers(Float:vecSpawn[3],client) {
 		return 0; 
 	}
 
-	 new fRandomFloat = GetRandomFloat(0, 1.0);
 	// // Check distance to point in counterattack
 	// if (Ins_InCounterAttack()) 
 	// {
@@ -2501,14 +2439,11 @@ public GetPushPointIndex(Float:fRandomFloat, client)
 	
 }
 
-float GetSpawnPoint_SpawnPoint(client) {
-	int m_iTeam = GetClientTeam(client);
-	int m_iTeamNum;
-	float vecSpawn[3];
+GetSpawnPoint_SpawnPoint(client, Float:vecSpawn[3]) {
 	float vecOrigin[3];
-	new distance;
+	new Float:distance;
 	GetClientAbsOrigin(client,vecOrigin);
-	new Float:fRandomFloat = GetRandomFloat(0, 1.0);
+	new Float:fRandomFloat = GetRandomFloat(0.0, 1.0);
 
 	// Get the number of control points
 	new ncp = Ins_ObjectiveResource_GetProp("m_iNumControlPoints");
@@ -2528,17 +2463,17 @@ float GetSpawnPoint_SpawnPoint(client) {
 			Ins_ObjectiveResource_GetPropVector("m_vCPPositions",m_vCPPositions[m_nActivePushPointIndex],m_nActivePushPointIndex);
 			distance = GetVectorDistance(vecSpawn,m_vCPPositions[m_nActivePushPointIndex]);
 			if (CheckSpawnPoint(vecSpawn,client,tObjectiveDistance,m_nActivePushPointIndex)) {
-				vecSpawn = GetInsSpawnGround(point, vecSpawn);
+				GetInsSpawnGround(point, vecSpawn);
 				//new m_nActivePushPointIndex = Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex");
 				PrintToServer("FOUND! m_nActivePushPointIndex: %d %N (%d) spawnpoint %d Distance: %f tObjectiveDistance: %f g_flMaxObjectiveDistance %f RAW ACP: %d",m_nActivePushPointIndex, client, client, point, distance, tObjectiveDistance, g_flMaxObjectiveDistance, acp);
-				return vecSpawn;
+				return;
 			}
 			else
 			{
 				tObjectiveDistance += 4.0;
 			}
 		//}
-		point = FindEntityByClassname(point, "ins_spawnpoint");
+			point = FindEntityByClassname(point, "ins_spawnpoint");
 	}
 	PrintToServer("1st Pass: Could not find acceptable ins_spawnzone for %N (%d)", client, client);
 	//Lets try again but wider range
@@ -2552,17 +2487,17 @@ float GetSpawnPoint_SpawnPoint(client) {
 			Ins_ObjectiveResource_GetPropVector("m_vCPPositions",m_vCPPositions[m_nActivePushPointIndex],m_nActivePushPointIndex);
 			distance = GetVectorDistance(vecSpawn,m_vCPPositions[m_nActivePushPointIndex]);
 			if (CheckSpawnPoint(vecSpawn,client,tObjectiveDistance,m_nActivePushPointIndex)) {
-				vecSpawn = GetInsSpawnGround(point2, vecSpawn);
+				GetInsSpawnGround(point2, vecSpawn);
 				//new m_nActivePushPointIndex = Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex");
 				PrintToServer("FOUND! m_nActivePushPointIndex: %d %N (%d) spawnpoint %d Distance: %f tObjectiveDistance: %f g_flMaxObjectiveDistance %f RAW ACP: %d",m_nActivePushPointIndex, client, client, point2, distance, tObjectiveDistance, g_flMaxObjectiveDistance, acp);
-				return vecSpawn;
+				return;
 			}
 			else
 			{
 				tObjectiveDistance += 4.0;
 			}
 		//}
-		point2 = FindEntityByClassname(point2, "ins_spawnpoint");
+			point2 = FindEntityByClassname(point2, "ins_spawnpoint");
 	}
 	PrintToServer("2nd Pass: Could not find acceptable ins_spawnzone for %N (%d)", client, client);
 	//Lets try again but wider range
@@ -2575,17 +2510,17 @@ float GetSpawnPoint_SpawnPoint(client) {
 			Ins_ObjectiveResource_GetPropVector("m_vCPPositions",m_vCPPositions[m_nActivePushPointIndex],m_nActivePushPointIndex);
 			distance = GetVectorDistance(vecSpawn,m_vCPPositions[m_nActivePushPointIndex]);
 			if (CheckSpawnPoint(vecSpawn,client,tObjectiveDistance,m_nActivePushPointIndex)) {
-				vecSpawn = GetInsSpawnGround(point3, vecSpawn);
+				GetInsSpawnGround(point3, vecSpawn);
 				//new m_nActivePushPointIndex = Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex");
 				PrintToServer("FOUND! m_nActivePushPointIndex: %d %N (%d) spawnpoint %d Distance: %f tObjectiveDistance: %f g_flMaxObjectiveDistance %f RAW ACP: %d",m_nActivePushPointIndex, client, client, point3, distance, tObjectiveDistance, g_flMaxObjectiveDistance, acp);
-				return vecSpawn;
+				return;
 			}
 			else
 			{
 				tObjectiveDistance += 4.0;
 			}
 		//}
-		point3 = FindEntityByClassname(point3, "ins_spawnpoint");
+			point3 = FindEntityByClassname(point3, "ins_spawnpoint");
 	}
 	PrintToServer("3rd Pass: Could not find acceptable ins_spawnzone for %N (%d)", client, client);
 	new pointFinal = FindEntityByClassname(-1, "ins_spawnpoint");
@@ -2608,37 +2543,36 @@ float GetSpawnPoint_SpawnPoint(client) {
 			Ins_ObjectiveResource_GetPropVector("m_vCPPositions",m_vCPPositions[m_nActivePushPointIndex],m_nActivePushPointIndex);
 			distance = GetVectorDistance(vecSpawn,m_vCPPositions[m_nActivePushPointIndex]);
 			if (CheckSpawnPoint(vecSpawn,client,tObjectiveDistance,m_nActivePushPointIndex)) {
-				vecSpawn = GetInsSpawnGround(pointFinal, vecSpawn);
+				GetInsSpawnGround(pointFinal, vecSpawn);
 				//new m_nActivePushPointIndex = Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex");
 				PrintToServer("FINAL PASS FOUND! m_nActivePushPointIndex: %d %N (%d) spawnpoint %d Distance: %f tObjectiveDistance: %f g_flMaxObjectiveDistance: %f RAW ACP: %d",m_nActivePushPointIndex, client, client, pointFinal, distance, tObjectiveDistance, g_flMaxObjectiveDistance, acp);
-				return vecSpawn;
+				return;
 			}
 			else
 			{
 				tObjectiveDistance += 4.0;
 			}
 		//}
-		pointFinal = FindEntityByClassname(pointFinal, "ins_spawnpoint");
+			pointFinal = FindEntityByClassname(pointFinal, "ins_spawnpoint");
 	}
 	PrintToServer("Final Pass: Could not find acceptable ins_spawnzone for %N (%d)", client, client);
-	return vecOrigin;
+	vecSpawn = vecOrigin;
 }
-float GetSpawnPoint(client) {
-	new Float:vecSpawn[3];
+GetSpawnPoint(client, Float:vecSpawn[3]) {
 /*
 	if ((g_iHidingSpotCount) && (g_iSpawnMode == _:SpawnMode_HidingSpots)) {
 		vecSpawn = GetSpawnPoint_HidingSpot(client);
 	} else {
 */
-	vecSpawn = GetSpawnPoint_SpawnPoint(client);
+	GetSpawnPoint_SpawnPoint(client, vecSpawn);
 //	}
 	//InsLog(DEBUG, "Could not find spawn point for %N (%d)", client, client);
-	return vecSpawn;
+	return;
 }
 //Lets begin to find a valid spawnpoint after spawned
 public TeleportClient(client) {
 	new Float:vecSpawn[3];
-	vecSpawn = GetSpawnPoint(client);
+	GetSpawnPoint(client, vecSpawn);
 
 	//decl FLoat:ClientGroundPos;
 	//ClientGroundPos = GetClientGround(client);
@@ -2711,7 +2645,6 @@ public Action:Event_Spawn(Handle:event, const String:name[], bool:dontBroadcast)
 	g_botStaticGlobal[client] = 0;
 
 	// Get the number of control points
-	new ncp = Ins_ObjectiveResource_GetProp("m_iNumControlPoints");
 	
 	// Get active push point
 	new acp = Ins_ObjectiveResource_GetProp("m_nActivePushPointIndex");
@@ -2961,9 +2894,9 @@ public OnClientPutInServer(client)
 		g_iPlayerRespawnTimerActive[client] = 0;
 	
 	
-	new String:sNickname[64];
-	Format(sNickname, sizeof(sNickname), "%N", client);
-	g_client_org_nickname[client] = sNickname;
+		new String:sNickname[64];
+		Format(sNickname, sizeof(sNickname), "%N", client);
+		g_client_org_nickname[client] = sNickname;
 }
 
 // When player connected server, intialize variables
@@ -2971,10 +2904,10 @@ public Action:Event_PlayerConnect(Handle:event, const String:name[], bool:dontBr
 {
 	new client = GetClientOfUserId(GetEventInt(event, "userid"));
 	
-		playerPickSquad[client] = 0;
-		g_iHurtFatal[client] = -1;
-		g_playerFirstJoin[client] = 1;
-		g_iPlayerRespawnTimerActive[client] = 0;
+	playerPickSquad[client] = 0;
+	g_iHurtFatal[client] = -1;
+	g_playerFirstJoin[client] = 1;
+	g_iPlayerRespawnTimerActive[client] = 0;
 	
 
 	//Update RespawnCvars when players join
@@ -3295,7 +3228,7 @@ public Action:Event_ControlPointCaptured_Pre(Handle:event, const String:name[], 
 		if (g_elite_counter_attacks == 1)
 		{
 			EnableDisableEliteBotCvars(1, 0);
-			new tCvar = FindConVar("ins_bot_count_checkpoint_max");
+			new ConVar:tCvar = FindConVar("ins_bot_count_checkpoint_max");
 			new tCvarIntValue = GetConVarInt(FindConVar("ins_bot_count_checkpoint_max"));
 			tCvarIntValue += 5;
 			SetConVarInt(tCvar, tCvarIntValue, true, false);
@@ -3323,7 +3256,7 @@ public Action:Event_ControlPointCaptured_Pre(Handle:event, const String:name[], 
 		if (g_elite_counter_attacks == 1)
 		{
 			EnableDisableEliteBotCvars(1, 1);
-			new tCvar = FindConVar("ins_bot_count_checkpoint_max");
+			new ConVar:tCvar = FindConVar("ins_bot_count_checkpoint_max");
 			new tCvarIntValue = GetConVarInt(FindConVar("ins_bot_count_checkpoint_max"));
 			tCvarIntValue += 4;
 			SetConVarInt(tCvar, tCvarIntValue, true, false);
@@ -3532,7 +3465,7 @@ public Action:Event_ObjectDestroyed_Pre(Handle:event, const String:name[], bool:
 		if (g_elite_counter_attacks == 1)
 		{
 			EnableDisableEliteBotCvars(1, 0);
-			new tCvar = FindConVar("ins_bot_count_checkpoint_max");
+			new ConVar:tCvar = FindConVar("ins_bot_count_checkpoint_max");
 			new tCvarIntValue = GetConVarInt(FindConVar("ins_bot_count_checkpoint_max"));
 			tCvarIntValue += 4;
 			SetConVarInt(tCvar, tCvarIntValue, true, false);
@@ -3560,7 +3493,7 @@ public Action:Event_ObjectDestroyed_Pre(Handle:event, const String:name[], bool:
 		if (g_elite_counter_attacks == 1)
 		{
 			EnableDisableEliteBotCvars(1, 1);
-			new tCvar = FindConVar("ins_bot_count_checkpoint_max");
+			new ConVar:tCvar = FindConVar("ins_bot_count_checkpoint_max");
 			new tCvarIntValue = GetConVarInt(FindConVar("ins_bot_count_checkpoint_max"));
 			tCvarIntValue += 4;
 			SetConVarInt(tCvar, tCvarIntValue, true, false);
@@ -3581,7 +3514,6 @@ public Action:Event_ObjectDestroyed(Handle:event, const String:name[], bool:dont
 {
 	if (g_isHunt == 1)
 	{
-		g_huntCacheDestroyed = true;
 		//g_iReinforceTime = g_iReinforceTime + g_huntReinforceCacheAdd;
 		PrintHintTextToAll("Cache destroyed! Kill all enemies and reinforcements to win!");
 		PrintToChatAll("Cache destroyed! Kill all enemies and reinforcements to win!");
@@ -3730,7 +3662,7 @@ public Action:test(client, args)
 void EnableDisableEliteBotCvars(tEnabled, isFinale)
 {
 	new Float:tCvarFloatValue;
-	new Int:tCvarIntValue;
+	new tCvarIntValue;
 	new Handle:tCvar;
 	if (tEnabled == 1)
 	{
@@ -3758,7 +3690,7 @@ void EnableDisableEliteBotCvars(tEnabled, isFinale)
 		tCvarIntValue = tCvarIntValue - g_bot_attack_aimpenalty_amt_far_mult;
 		SetConVarInt(tCvar, tCvarIntValue, true, false);
 		tCvar = FindConVar("bot_attack_aimtolerance_newthreat_amt");
-		tCvarFloatValue = GetConVarInt(FindConVar("bot_attack_aimtolerance_newthreat_amt"));
+		tCvarFloatValue = GetConVarFloat(FindConVar("bot_attack_aimtolerance_newthreat_amt"));
 		tCvarFloatValue = tCvarFloatValue - g_bot_attack_aimtolerance_newthreat_amt_mult;
 		SetConVarFloat(tCvar, tCvarFloatValue, true, false);
 	}
@@ -3835,19 +3767,6 @@ public Action:Timer_CounterAttackEnd(Handle:Timer)
 	return Plugin_Continue;
 }
 
-// Stop couter-attack music
-void StopCounterAttackMusic()
-{
-	for (new i = 1; i <= MaxClients; i++)
-	{
-		if (IsClientInGame(i) && IsClientConnected(i) && !IsFakeClient(i))
-		{
-			//ClientCommand(i, "snd_restart");
-			//FakeClientCommand(i, "snd_restart");
-			StopSound(i, SNDCHAN_STATIC, "*cues/INS_GameMusic_AboutToAttack_A.ogg");
-		}
-	}
-}
 
 //Run this to mark a bot as ready to spawn. Add tokens if you want them to be able to spawn.
 void ResetSecurityLives()
@@ -4281,7 +4200,7 @@ public Action:Event_PlayerDeath(Handle:event, const String:name[], bool:dontBroa
 	// Get player ID
 	new client = GetClientOfUserId(GetEventInt(event, "userid"));
 	
-    g_iPlayerBGroups[client] = GetEntProp(client, Prop_Send, "m_nBody");
+	g_iPlayerBGroups[client] = GetEntProp(client, Prop_Send, "m_nBody");
 
 //    PrintToServer("BodyGroups: %d", g_iPlayerBGroups[client]);
 
@@ -4521,7 +4440,7 @@ public Action:ConvertDeleteRagdoll(Handle:Timer, any:client)
 				// Set collisiongroup
 				SetEntProp(tempRag, Prop_Send, "m_CollisionGroup", 17);
 				//Set bodygroups for ragdoll
-    			SetEntProp(tempRag, Prop_Send, "m_nBody", g_iPlayerBGroups[client]);
+				SetEntProp(tempRag, Prop_Send, "m_nBody", g_iPlayerBGroups[client]);
 				
 				// Teleport to current position
 				TeleportEntity(tempRag, g_fDeadPosition[client], NULL_VECTOR, NULL_VECTOR);
@@ -4614,7 +4533,7 @@ public Action:RespawnPlayerRevive(Handle:Timer, any:client)
 	SDKCall(g_hForceRespawn, client);
 	
 	// If set 'sm_respawn_enable_track_ammo', restore player's ammo
-	 if (playerRevived[client] == true && g_iCvar_enable_track_ammo == 1)
+	if (playerRevived[client] == true && g_iCvar_enable_track_ammo == 1)
 	 	SetPlayerAmmo(client);
 	
 	//Set wound health
@@ -4694,7 +4613,7 @@ public Action:RespawnPlayerPost(Handle:timer, any:client)
 	if (!IsClientInGame(client)) return;
 	
 	// If set 'sm_respawn_enable_track_ammo', restore player's ammo
-	 if (g_iCvar_enable_track_ammo == 1)
+	if (g_iCvar_enable_track_ammo == 1)
 	 	SetPlayerAmmo(client);
 	
 	// Teleport to avtive counter attack point
@@ -4862,7 +4781,7 @@ public Action:Timer_PlayerRespawn(Handle:Timer, any:client)
 				g_iRemaining_lives_team_sec--;
 			
 			// Call forcerespawn function
-				SDKCall(g_hForceRespawn, client);
+			SDKCall(g_hForceRespawn, client);
 			
 			// Print remaining time to center text area
 			if (!IsFakeClient(client))
@@ -5499,7 +5418,6 @@ public Action:Timer_MedicMonitor(Handle:timer)
 					if (tDistance < fReviveDistance && ClientCanSeeVector(medic, vecTargetPos, fReviveDistance))
 					{
 						// Check weapon
-						new ActiveWeapon = GetEntPropEnt(medic, Prop_Data, "m_hActiveWeapon");
 						if (ActiveWeapon < 0)
 							continue;
 
@@ -5586,7 +5504,6 @@ public Action:Timer_MedicMonitor(Handle:timer)
 					new bool:bCanHealMedpack = false;
 					
 					// Check weapon
-					new ActiveWeapon = GetEntPropEnt(medic, Prop_Data, "m_hActiveWeapon");
 					if (ActiveWeapon < 0)
 						continue;
 					decl String:sWeapon[32];
@@ -5710,7 +5627,7 @@ public AmmoResupply_Player(client)
 	new Float:tempOrigin[3];
 	GetClientAbsOrigin(client,plyrOrigin);
 	tempOrigin = plyrOrigin;
-	tempOrigin[2] = -5000;
+	tempOrigin[2] = -5000.0;
 
 	primaryRemove = 1;
 	secondaryRemove = 1; 
@@ -5841,7 +5758,7 @@ public Action:Timer_AmbientRadio(Handle:timer, any:data)
 			if (fRandomChance < 50)
 			{	
 				new Handle:hDatapack;
-				new fRandomFloat = GetRandomFloat(1.0, 30.0);
+				new Float:fRandomFloat = GetRandomFloat(1.0, 30.0);
 				//CreateTimer(fRandomFloat, Timer_PlayAmbient);
 				CreateDataTimer(fRandomFloat, Timer_PlayAmbient, hDatapack);
 				WritePackCell(hDatapack, client);
@@ -5898,7 +5815,7 @@ public Action:Timer_NearestBody(Handle:timer, any:data)
 	
 	decl String:sDirection[64];
 	decl String:sDistance[64];
-    decl String:sHeight[6];
+	decl String:sHeight[6];
 
 	// Client loop
 	for (new medic = 1; medic <= MaxClients; medic++)
@@ -5962,12 +5879,12 @@ public Action:Timer_NearestBody(Handle:timer, any:data)
 				GetClientAbsAngles(medic, fMedicAngles);
 				
 				// Get direction string (if it cause server lag, remove this)
-				sDirection = GetDirectionString(fMedicAngles, fMedicPosition, fInjuredPosition);
+				GetDirectionString(fMedicAngles, fMedicPosition, fInjuredPosition, sDirection);
 				
 				// Get distance string
-				sDistance = GetDistanceString(fNearestDistance);
+				GetDistanceString(fNearestDistance, sDistance);
 				// Get height string
-                sHeight = GetHeightString(fMedicPosition, fInjuredPosition);
+				GetHeightString(fMedicPosition, fInjuredPosition, sHeight);
 				
 				// Print iNearestInjured dead body's distance and direction text
 				//PrintCenterText(medic, "Nearest dead: %N (%s)", iNearestInjured, sDistance);
@@ -6063,13 +5980,12 @@ public Action:Timer_NearestBody(Handle:timer, any:data)
  * @param fTargetPosition[3]	Target position
  * @Return						direction string.
  */
-String:GetDirectionString(Float:fClientAngles[3], Float:fClientPosition[3], Float:fTargetPosition[3])
+String:GetDirectionString(Float:fClientAngles[3], Float:fClientPosition[3], Float:fTargetPosition[3], String:sDirection[64])
 {
 	new
 		Float:fTempAngles[3],
 		Float:fTempPoints[3];
 		
-	decl String:sDirection[64];
 
 	// Angles from origin
 	MakeVectorFromPoints(fClientPosition, fTargetPosition, fTempPoints);
@@ -6111,15 +6027,13 @@ String:GetDirectionString(Float:fClientAngles[3], Float:fClientPosition[3], Floa
 	else if (fDiff >= -67.5 && fDiff < -22.5)
 		Format(sDirection, sizeof(sDirection), "FWD-LEFT");//"\xe2\x86\x96");
 	
-	return sDirection;
 }
 
 // Return distance string
-String:GetDistanceString(Float:fDistance)
+String:GetDistanceString(Float:fDistance, String:sResult[64])
 {
 	// Distance to meters
 	new Float:fTempDistance = fDistance * 0.01905;
-	decl String:sResult[64];
 
 	// Distance to feet?
 	if (g_iUnitMetric == 1)
@@ -6135,7 +6049,6 @@ String:GetDistanceString(Float:fDistance)
 		Format(sResult, sizeof(sResult), "%.0f meter", fTempDistance);
 	}
 	
-	return sResult;
 }
 
 /**
@@ -6145,9 +6058,8 @@ String:GetDistanceString(Float:fDistance)
  * @param fTargetPosition[3]    Target position
  * @Return                      height string.
  */
-String:GetHeightString(Float:fClientPosition[3], Float:fTargetPosition[3])
+String:GetHeightString(Float:fClientPosition[3], Float:fTargetPosition[3], String:s[6])
 {
-    decl String:s[6];
     
     if (fClientPosition[2]+64 < fTargetPosition[2])
     {
@@ -6162,7 +6074,6 @@ String:GetHeightString(Float:fClientPosition[3], Float:fTargetPosition[3])
         s = "LEVEL";
     }
     
-    return s;
 }
 // Check tags
 stock TagsCheck(const String:tag[], bool:remove = false)
@@ -6191,7 +6102,7 @@ stock TagsCheck(const String:tag[], bool:remove = false)
 stock GetTeamSecCount() {
 	new clients = 0;
 	new iTeam;
-	for( new i = 1; i <= GetMaxClients(); i++ ) {
+	for( new i = 1; i <= MaxClients; i++ ) {
 		if (IsClientInGame(i) && IsClientConnected(i))
 		{
 			iTeam = GetClientTeam(i);
@@ -6205,7 +6116,7 @@ stock GetTeamSecCount() {
 // Get real client count
 stock GetRealClientCount( bool:inGameOnly = true ) {
 	new clients = 0;
-	for( new i = 1; i <= GetMaxClients(); i++ ) {
+	for( new i = 1; i <= MaxClients; i++ ) {
 		if(((inGameOnly)?IsClientInGame(i):IsClientConnected(i)) && !IsFakeClient(i)) {
 			clients++;
 		}
@@ -6216,7 +6127,7 @@ stock GetRealClientCount( bool:inGameOnly = true ) {
 // Get insurgent team bot count
 stock GetTeamInsCount() {
 	new clients;
-	for(new i = 1; i <= GetMaxClients(); i++ ) {
+	for(new i = 1; i <= MaxClients; i++ ) {
 		if (IsClientInGame(i) && IsClientConnected(i) && IsFakeClient(i)) {
 			clients++;
 		}
@@ -6273,69 +6184,7 @@ public bool:TRDontHitSelf(entity, mask, any:data) // Don't ray trace ourselves -
 	return (1 <= entity <= MaxClients) && (entity != data);
 }
 
-// Get player score (works fine)
-int GetPlayerScore(client)
-{
-	// Get player manager class
-	new iPlayerManager, String:iPlayerManagerNetClass[32];
-	iPlayerManager = FindEntityByClassname(0,"ins_player_manager");
-	GetEntityNetClass(iPlayerManager, iPlayerManagerNetClass, sizeof(iPlayerManagerNetClass));
-	
-	// Check result
-	if (iPlayerManager < 1)
-	{
-		//PrintToServer("[SCORE] Unable to find ins_player_manager");
-		return -1;
-	}
-	
-	// Debug result
-	//PrintToServer("[SCORE] iPlayerManagerNetClass %s", iPlayerManagerNetClass);
-	
-	// Get player score structure
-	new m_iPlayerScore = FindSendPropInfo(iPlayerManagerNetClass, "m_iPlayerScore");
-	
-	// Check result
-	if (m_iPlayerScore < 1) {
-		//PrintToServer("[SCORE] Unable to find ins_player_manager property m_iPlayerScore");
-		return -1;
-	}
-	
-	// Get score
-	new iScore = GetEntData(iPlayerManager, m_iPlayerScore + (4 * client));
-	
-	return iScore;
-}
 
-// Set player score (doesn't work)	
-void SetPlayerScore(client, iScore)
-{
-	// Get player manager class
-	new iPlayerManager, String:iPlayerManagerNetClass[32];
-	iPlayerManager = FindEntityByClassname(0,"ins_player_manager");
-	GetEntityNetClass(iPlayerManager, iPlayerManagerNetClass, sizeof(iPlayerManagerNetClass));
-	
-	// Check result
-	if (iPlayerManager < 1)
-	{
-		//PrintToServer("[SCORE] Unable to find ins_player_manager");
-		return;
-	}
-	
-	// Debug result
-	//PrintToServer("[SCORE] iPlayerManagerNetClass %s", iPlayerManagerNetClass);
-	
-	// Get player score
-	new m_iPlayerScore = FindSendPropInfo(iPlayerManagerNetClass, "m_iPlayerScore");
-	
-	// Check result
-	if (m_iPlayerScore < 1) {
-		//PrintToServer("[SCORE] Unable to find ins_player_manager property m_iPlayerScore");
-		return;
-	}
-	
-	// Set score
-	SetEntData(iPlayerManager, m_iPlayerScore + (4 * client), iScore, _, true);
-}
 
 //Find Valid Antenna
 public FindValid_Antenna()
@@ -7580,7 +7429,7 @@ public Action:Healthkit(Handle:timer, Handle:hDatapack)
 					} //Medic assist area heal and self heal
 					else if ((StrContains(g_client_last_classstring[client], "medic") > -1))
 					{
-						 decl Float:fPlayerOrigin[3];
+						decl Float:fPlayerOrigin[3];
 						GetClientEyePosition(client, fPlayerOrigin);
 						if (GetVectorDistance(fPlayerOrigin, fOrigin) <= Healthkit_Radius)
 						{
@@ -7599,7 +7448,6 @@ public Action:Healthkit(Handle:timer, Handle:hDatapack)
 							// Get weapon class name
 							decl String:sWeapon[32];
 							GetEdictClassname(ActiveWeapon, sWeapon, sizeof(sWeapon));
-							new bool:bCanHealPaddle = false;
 							if (((StrContains(sWeapon, "weapon_defib") > -1) || (StrContains(sWeapon, "weapon_knife") > -1) || (StrContains(sWeapon, "weapon_kabar") > -1)))
 							{
 								//PrintToServer("DEBUG 3");
@@ -7924,5 +7772,5 @@ public Action Event_PlayerTeam(Handle event, const char[] name, bool dontBroadca
 				}
 			}
 
-	return Plugin_Continue;
+		return Plugin_Continue;
 }

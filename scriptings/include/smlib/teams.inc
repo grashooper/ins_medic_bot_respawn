@@ -282,7 +282,7 @@ stock Team_GetEdict(index)
  */
 stock Team_GetAnyClient(index)
 {
-	static client_cache[MAX_TEAMS] = -1;
+	static client_cache[MAX_TEAMS] = { -1, ... };
 	new client;
 
 	if (index > 0) {

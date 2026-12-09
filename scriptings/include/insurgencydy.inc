@@ -606,7 +606,6 @@ stock GetSendProp(const String:sNetClass[], const String:sPropName[], iFail=1) {
 stock GetWeaponAmmo(client, weapon, type)
 {
 	new PropType:proptype = Prop_Data;
-	new ammoOffset = FindSendPropInfo("CINSPlayer", "m_iAmmo");
 	new m_iPrimaryAmmoType, ammo;
 	
 	//return GetEntData(client, ammoOffset+(slot*4));
@@ -676,18 +675,19 @@ stock GetPrimaryAmmo(client, weap, type)
 
 stock SetPrimaryAmmo(client, weap, ammo, type)
 {
-	new PropType:proptype = Prop_Data;
 	//new myweapons = FindSendPropInfo("CCSPlayer", "m_hMyWeapons");
 	//new weap = GetEntDataEnt2(client, myweapons+ (slot*4));
 	if(IsValidEntity(weap))
 	{
 		if (type==0)
 		{
-			return SetEntData(weap, FindSendPropInfo("CBaseCombatWeapon", "m_iClip1"), ammo, _, true);
+			SetEntData(weap, FindSendPropInfo("CBaseCombatWeapon", "m_iClip1"), ammo, _, true);
+			return 1;
 		}
 		else if (type==1)
 		{
-			return SetEntData(weap, FindSendPropInfo("CBaseCombatWeapon", "m_iClip2"), ammo, _, true);
+			SetEntData(weap, FindSendPropInfo("CBaseCombatWeapon", "m_iClip2"), ammo, _, true);
+			return 1;
 		}
 	}
 	
@@ -800,7 +800,7 @@ bool:TryFixPosition(iClient, Float:Radius, Float:pos_Z)
 		if(!CheckIfPlayerIsStuck(iClient))
 			return true;
 		
-		DegreeAngle += 10.0; // + 10°
+		DegreeAngle += 10.0; // + 10В°
 	}
 	
 	TeleportEntity(iClient, vecOrigin, vecAngle, Ground_Velocity);
@@ -938,4 +938,3 @@ stock void DisplayInstructorHint(int iTargetEntity, float fTime, float fHeight, 
 	DispatchSpawn(iEntity);
 	AcceptEntityInput(iEntity, "ShowHint");
 }
-

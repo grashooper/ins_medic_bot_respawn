@@ -261,10 +261,10 @@ stock bool:Client_SetObserverMode(client, Obs_Mode:mode, bool:updateMoveType=tru
 		if (mp_forcecamera != INVALID_HANDLE) {
 			switch (GetConVarInt(mp_forcecamera))
 			{
-				case OBS_ALLOW_TEAM: {
+				case view_as<int>(OBS_ALLOW_TEAM): {
 					mode = OBS_MODE_IN_EYE;
 				}
-				case OBS_ALLOW_NONE: {
+				case view_as<int>(OBS_ALLOW_NONE): {
 					mode = OBS_MODE_FIXED; // don't allow anything
 				}
 			}

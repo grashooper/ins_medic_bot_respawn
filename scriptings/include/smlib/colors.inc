@@ -25,8 +25,8 @@ enum ChatColorInfo
 {
 	ChatColorInfo_Code,
 	ChatColorInfo_Alternative,
-	bool:ChatColorInfo_Supported,
-	ChatColorSubjectType:ChatColorInfo_SubjectType
+	ChatColorInfo_Supported,
+	ChatColorInfo_SubjectType
 };
 
 enum ChatColor
@@ -75,7 +75,7 @@ static String:chatColorNames[][] = {
 	"black"			// BLAck
 };
 
-static chatColorInfo[][ChatColorInfo] =
+static any:chatColorInfo[][ChatColorInfo] =
 {
 	// Code , alternative	, Is Supported?	Chat color subject type 		   Color name
 	{ '\x01', -1/* None	 */	, true,			ChatColorSubjectType_none,	},	// Normal

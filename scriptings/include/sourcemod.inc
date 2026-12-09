@@ -678,4 +678,11 @@ methodmap FrameIterator < Handle {
 
 #include <helpers>
 #include <entity>
+// Compat shim: GameData methodmap required by newer entity_prop_stocks.inc
+methodmap GameData < Handle
+{
+	public native GameData(const char[] file);
+	public native bool GetKeyValue(const char[] key, char[] buffer, int maxlen);
+};
+
 #include <entity_prop_stocks>
