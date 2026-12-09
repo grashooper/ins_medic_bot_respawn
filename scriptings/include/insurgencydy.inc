@@ -2,6 +2,7 @@
   #endinput
 #endif
 #define _insurgencydy_included
+#define PLUGIN_LOG_PREFIX "INSLIB"
 
 //#include <sourcemod>
 //#include <sdktools>
@@ -481,7 +482,7 @@ stock Client_IsValid(client, bool:checkConnected)
 stock bool:ClientCanSeeClient(client, target, Float:distance = 0.0, Float:height = 50.0) {
 	new Float:vTargetPosition[3];
 	GetEntPropVector(target, Prop_Send, "m_vecOrigin", vTargetPosition);
-	return ClientCanSeeVector(client,targetpos,distance,height);
+	return ClientCanSeeVector(client,vTargetPosition,distance,height);
 }
 
 /**
